@@ -8,6 +8,7 @@ public class HingeDoorLock : MonoBehaviour
     [SerializeField] HingeJoint hinge;
     [SerializeField] Rigidbody doorRb;
     [SerializeField] XRGrabInteractable grabInteractable;
+    [SerializeField] bool countAllItems;  
 
     [Header("Requisito para Destrancar")]
     [SerializeField] string requiredItemId = "Pedra";
@@ -18,6 +19,7 @@ public class HingeDoorLock : MonoBehaviour
     [SerializeField] float closeDamper = 6f;
 
     bool isUnlocked;
+    bool done;
     bool autoClosing;
 
     void Awake()
@@ -42,17 +44,20 @@ public class HingeDoorLock : MonoBehaviour
     void Start()
     {
         LockDoor();
-
-        if (storageBox != null)
-            OnInventoryChanged(requiredItemId, storageBox.GetCount(requiredItemId));
+        Check();
     }
 
-    void OnInventoryChanged(string itemId, int newCount)
+    void OnInventoryChanged(string itemId, int newCount) => Check();
+
+    void Check()
     {
-        if (itemId == requiredItemId && newCount >= requiredAmount && !isUnlocked && !autoClosing)
-        {
-            UnlockDoor();
-        }
+        if (done || isUnlocked || autoClosing || storageBox == null) return;
+
+        int count = countAllItems
+            ? storageBox.GetTotalCount()
+            : storageBox.GetCount(requiredItemId);
+
+        if (count >= requiredAmount) UnlockDoor();
     }
 
     void LockDoor()
@@ -77,6 +82,7 @@ public class HingeDoorLock : MonoBehaviour
         if (!isUnlocked || autoClosing) return;
 
         autoClosing = true;
+        done = true;
         isUnlocked = false;
 
         if (grabInteractable != null)
@@ -102,6 +108,22 @@ public class HingeDoorLock : MonoBehaviour
         {
             autoClosing = false;
             LockDoor();
+        }
+    }
+    public void OpenByButton()
+    {
+        isUnlocked = true;
+        autoClosing = false;
+        if (doorRb != null) doorRb.isKinematic = false;
+        if (grabInteractable != null) grabInteractable.enabled = true;
+        if (hinge != null)
+        {
+            JointSpring spring = hinge.spring;
+            spring.spring = 60f;
+            spring.damper = 25f;
+            spring.targetPosition = -100f;   // porta aberta, dentro dos limites -120 a 1
+            hinge.spring = spring;
+            hinge.useSpring = true;
         }
     }
 }

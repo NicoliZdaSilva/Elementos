@@ -22,6 +22,13 @@ public class StorageBox : MonoBehaviour
     public int GetCount(string itemId) =>
         stored.TryGetValue(itemId, out var s) ? s.Count : 0;
 
+    public int GetTotalCount()
+    {
+        int total = 0;
+        foreach (var kv in stored) total += kv.Value.Count;
+        return total;
+    }
+
     void OnTriggerEnter(Collider other)
     {
         var grab = other.GetComponentInParent<XRGrabInteractable>();
@@ -81,7 +88,7 @@ public class StorageBox : MonoBehaviour
             rb.linearVelocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
         }
-
+        foreach (var g in go.GetComponentsInChildren<XRGrabInteractable>(true)) g.enabled = true;
         go.SetActive(true);
         Refresh();
         CountChanged?.Invoke(itemId, stack.Count);
@@ -96,5 +103,16 @@ public class StorageBox : MonoBehaviour
             if (kv.Value.Count > 0) sb.AppendLine($"{kv.Key} x{kv.Value.Count}");
 
         counterText.text = sb.Length > 0 ? sb.ToString() : "Vazio";
+    }
+    public void Store(CollectibleItem item)
+    {
+        var id = item.itemId;
+        if (!stored.TryGetValue(id, out var stack))
+            stored[id] = stack = new Stack<GameObject>();
+
+        stack.Push(item.gameObject);
+        item.gameObject.SetActive(false);
+        Refresh();
+        CountChanged?.Invoke(id, stack.Count);
     }
 }
