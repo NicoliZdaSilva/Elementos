@@ -18,6 +18,11 @@ public class HingeDoorLock : MonoBehaviour
     [SerializeField] float closeSpringForce = 8f;
     [SerializeField] float closeDamper = 6f;
 
+    [Header("Segurança")]
+    [SerializeField] float maxDrift = 1.0f;
+    Vector3 startLocalPos;
+    Quaternion startLocalRot;
+
     bool isUnlocked;
     bool done;
     bool autoClosing;
@@ -27,6 +32,11 @@ public class HingeDoorLock : MonoBehaviour
         if (hinge == null) hinge = GetComponent<HingeJoint>();
         if (doorRb == null) doorRb = GetComponent<Rigidbody>();
         if (grabInteractable == null) grabInteractable = GetComponent<XRGrabInteractable>();
+        if (doorRb != null)
+        {
+            doorRb.maxAngularVelocity = 3f;
+            doorRb.maxLinearVelocity = 4f;
+        }
     }
 
     void OnEnable()
@@ -43,8 +53,34 @@ public class HingeDoorLock : MonoBehaviour
 
     void Start()
     {
+        startLocalPos = transform.localPosition;
+        startLocalRot = transform.localRotation;
+
         LockDoor();
         Check();
+
+        void FixedUpdate()
+        {
+            if (doorRb == null || hinge == null || doorRb.isKinematic) return;
+
+            float drift = Vector3.Distance(transform.localPosition, startLocalPos);
+            float angle = hinge.angle;
+
+            if (drift > maxDrift || angle < -135f || angle > 15f)
+                ResetDoorPose();
+        }
+
+        void ResetDoorPose()
+        {
+            if (grabInteractable != null && grabInteractable.isSelected && grabInteractable.interactionManager != null)
+                grabInteractable.interactionManager.CancelInteractableSelection((IXRSelectInteractable)grabInteractable);
+
+            doorRb.linearVelocity = Vector3.zero;
+            doorRb.angularVelocity = Vector3.zero;
+            transform.localPosition = startLocalPos;
+            transform.localRotation = startLocalRot;
+            Debug.Log("Porta recolocada no lugar");
+        }
     }
 
     void OnInventoryChanged(string itemId, int newCount) => Check();
